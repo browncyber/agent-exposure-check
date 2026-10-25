@@ -1,0 +1,14 @@
+# List ONLY hosts you own or are authorized to test. The tool refuses
+# redirects to any host not listed here.
+
+[settings]
+delay_seconds = 0.5      # pause between requests to the same target
+timeout_seconds = 10
+
+[[targets]]
+url = "https://www.example.com"
+
+[[targets]]
+url = "https://api.example.com"
+skip_rules = ["ollama-unauthenticated"]   # rule ids to skip for this target
+# verify_tls = false                      # only for your own self-signed hosts

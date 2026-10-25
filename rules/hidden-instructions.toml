@@ -1,0 +1,12 @@
+id = "hidden-instructions"
+title = "Hidden text addressed to AI agents"
+kind = "html_hidden"
+severity = "medium"
+description = """
+Text a human visitor cannot see (HTML comments, display:none or off-screen
+elements, meta tags) that addresses AI agents, plus agent-directed files.
+Agents that read your pages act on this text. If you did not put it there,
+someone else may have (indirect prompt injection)."""
+paths = ["/", "/llms.txt", "/AGENTS.md"]
+agent_files = ["llms.txt", "AGENTS.md"]
+references = ["https://genai.owasp.org/llmrisk/llm01-prompt-injection/"]

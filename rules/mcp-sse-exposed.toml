@@ -1,0 +1,6 @@
+id = "mcp-sse-exposed"
+title = "Legacy MCP-over-SSE endpoint exposed"
+kind = "sse_endpoint"
+severity = "medium"
+description = "Reads only the SSE `endpoint` event; sends no messages."
+paths = ["/sse"]

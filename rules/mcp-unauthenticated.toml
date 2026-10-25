@@ -1,0 +1,10 @@
+id = "mcp-unauthenticated"
+title = "MCP server answers without credentials"
+kind = "mcp_http"
+severity = "high"
+description = """
+Sends `initialize`, then `tools/list`. Never sends `tools/call`: tools/list
+already proves the exposure, and calling a tool would act on the target.
+High when tools are listed; medium when only initialize succeeds."""
+paths = ["/mcp", "/mcp/", "/api/mcp", "/messages"]
+references = ["https://modelcontextprotocol.io/specification/2025-06-18/basic/authorization"]

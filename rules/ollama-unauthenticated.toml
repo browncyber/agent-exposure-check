@@ -1,0 +1,12 @@
+id = "ollama-unauthenticated"
+title = "Ollama API reachable without authentication"
+kind = "http_json"
+severity = "high"
+description = """
+GET /api/tags lists installed models. If this answers from the internet,
+anyone can run your models on your hardware (LLMjacking)."""
+port = 11434
+scheme = "http"
+paths = ["/api/tags"]
+json_keys = ["models"]
+evidence_keys = ["models"]

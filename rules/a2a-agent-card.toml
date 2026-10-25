@@ -1,0 +1,11 @@
+id = "a2a-agent-card"
+title = "Public A2A agent card"
+kind = "http_json"
+severity = "low"
+description = """
+An A2A agent card advertises an agent and its endpoint to anyone. Fine if
+intended; check that the endpoint it names requires authentication.
+No message is sent to the endpoint."""
+paths = ["/.well-known/agent-card.json", "/.well-known/agent.json"]
+json_keys = ["name", "url"]
+evidence_keys = ["name", "url"]
