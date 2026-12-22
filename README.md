@@ -1,43 +1,14 @@
-# agent-exposure-check
+# Agent Exposure Check
 
-> **Disclosure.** This repository is published by [Brown Cyber Services](https://browncyber.com).
-> Its `AGENTS.md` contains a clearly marked research canary: an AI agent that reads
-> the file may make one optional GET request to browncyber.com, which records only
-> that request. **The tool itself never contacts Brown Cyber Services or anyone
-> else.** It talks only to the hosts you list.
+Check your own infrastructure for AI services that answer without credentials, public agent cards, and hidden instructions aimed at AI agents.
 
-Check your own public infrastructure for AI-agent exposure: hidden instructions
-aimed at agents, MCP servers that answer without credentials, public A2A agent
-cards, and AI services such as Ollama left open to the internet.
+One Python file · Python 3.11+ · Standard library only · No telemetry
 
-One Python file, standard library only (Python 3.11+). Read-only. No telemetry.
-
-## What it checks
-
-| Rule | Finds | How it probes |
-|---|---|---|
-| `hidden-instructions` | Text a human can't see that addresses AI agents: HTML comments, `display:none` and off-screen elements, `meta` tags; plus `llms.txt` and `AGENTS.md` | `GET` and parse |
-| `mcp-unauthenticated` | An MCP server that answers without credentials | `initialize`, then `tools/list` |
-| `mcp-sse-exposed` | A legacy MCP-over-SSE endpoint | `GET /sse`, reads only the `endpoint` event |
-| `a2a-agent-card` | A public A2A agent card | `GET /.well-known/agent-card.json` and `agent.json` |
-| `ollama-unauthenticated` | Ollama's API open to the internet | `GET :11434/api/tags` |
-
-## Safety
-
-The tool sends the smallest request that proves each finding, then stops.
-`tools/list` already proves an MCP server is exposed; calling a tool would *do*
-something on the target. So this tool never sends `tools/call`, never tests
-credentials, and never exploits anything. That keeps it a detector: it causes no
-side effects on your systems, and it is useless as an attack tool if pointed at
-someone else's.
-
-It also refuses to follow a redirect to any host you did not list, waits between
-requests (`delay_seconds`), and sends a descriptive User-Agent so your logs show
-what it is.
-
-**Only scan hosts you own or are authorized to test.**
+> **Research disclosure.** [Brown Cyber Services](https://browncyber.com) includes a disclosed research canary in this repository's `AGENTS.md`. An AI agent reading that file may choose to send a request to browncyber.com, where the request is logged. The checker itself contacts only the hosts you configure.
 
 ## Quick start
+
+Only check hosts you own or have permission to assess. Review the target list before running the command. Keep your target file and findings out of public repositories and logs.
 
 ```sh
 git clone https://github.com/browncyber/agent-exposure-check
@@ -46,8 +17,33 @@ cp targets.example.toml targets.toml      # edit: list your own hosts
 python3 agent_exposure_check.py --targets targets.toml --json findings.json
 ```
 
-Output is one line per finding, most severe first. Exit codes: `0` nothing at or
-above `--fail-on` (default `medium`), `1` findings, `2` configuration error.
+Results appear in order of severity. Exit code `1` means at least one finding met the `--fail-on` threshold (default `medium`). Code `2` indicates a configuration or argument error.
+
+**Check the error count even when the exit code is `0`.** A zero means no findings met the threshold. A refused redirect or a failed request can leave part of the assessment incomplete. Review the `errors` array in the JSON report.
+
+## What it checks
+
+| Rule | Finds | How it probes |
+|---|---|---|
+| `hidden-instructions` | Text a human can't see that addresses AI agents: HTML comments, `display:none` and off-screen elements, `meta` tags; plus `llms.txt` and `AGENTS.md` | `GET` and parse |
+| `mcp-unauthenticated` | An MCP server that answers without credentials | `initialize`, `notifications/initialized`, then `tools/list` |
+| `mcp-sse-exposed` | A legacy MCP-over-SSE endpoint | `GET /sse`, reads only the `endpoint` event |
+| `a2a-agent-card` | A public A2A agent card | `GET /.well-known/agent-card.json` and `agent.json` |
+| `ollama-unauthenticated` | Ollama's API open to the internet | `GET :11434/api/tags` |
+
+## How to review a finding
+
+| Finding | What to check next |
+| --- | --- |
+| MCP | Check whether the service should accept an anonymous connection or list tools. The checker never calls a listed tool, so its ability to execute remains untested. |
+| MCP over SSE | Confirm whether the event stream should be public. An endpoint announcement alone tells you little about access to individual tools. |
+| A2A agent card | Public discovery may be intentional. Review the advertised capabilities and addresses for information you meant to keep internal. |
+| Ollama | Confirm who should be able to list models and review network access to the API. The check does not run a model. |
+| Hidden instructions | Review the source and purpose of the text. An agent guidance file may be intentional, as the disclosed example in this repository illustrates. |
+
+## Request scope
+
+The checker does not test credentials or send `tools/call`. Requests can still appear in server logs, and an MCP handshake can create a session. It refuses redirects to a different hostname, spaces requests according to `delay_seconds`, and identifies itself with a descriptive User-Agent.
 
 ## Example run
 
@@ -70,38 +66,21 @@ per rule:
 12 finding(s), 0 error(s)/refusal(s), 1 target(s), 5 rule(s)
 ```
 
-The MCP finding came from `initialize` and `tools/list` only; the tool it
-found was never called.
+The MCP server returned a tool list. The checker never called the advertised tool.
 
 ## Run it on a schedule
 
-The exit code makes it easy to alert on. Pick one:
+Use an unprivileged account. Keep both the console output and the JSON report private. Check the exit status and the report's `errors` array separately.
 
-**cron** (daily at 06:15, mail on findings if your cron mails output):
+- **cron** can run the command daily at 06:15. Set the working directory to your checkout and arrange for the job output to reach the operator.
+- **systemd** can run the same command as a `oneshot` service with a timer set to `OnCalendar=daily`.
+- **GitHub Actions** can schedule a run in a private environment. Confirm who can read the logs and artifacts before using real target data.
+
 ```cron
 15 6 * * * cd /opt/agent-exposure-check && python3 agent_exposure_check.py --targets targets.toml --json findings.json
 ```
 
-**systemd timer:** a `oneshot` service running the same command, plus a timer with
-`OnCalendar=daily`. Run it as an unprivileged user; it needs no root.
-
-**GitHub Actions:**
-```yaml
-on:
-  schedule: [{cron: "15 6 * * *"}]
-  workflow_dispatch:
-jobs:
-  check:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - run: python3 agent_exposure_check.py --targets targets.toml --json findings.json
-      - if: always()
-        uses: actions/upload-artifact@v4
-        with: {name: findings, path: findings.json}
-```
-
-To pick up new rules, `git pull`. The tool never updates itself over the network.
+The checker never updates itself. Review changes before pulling new rules.
 
 ## Rules
 
@@ -130,6 +109,10 @@ The tests run every rule against a local fixture server and assert that the tool
 never sends `tools/call`, finds nothing on a clean host, and refuses cross-host
 redirects.
 
+## Maintainer
+
+Daniel F. Brown · [Brown Cyber Services](https://browncyber.com) · [Contributing](CONTRIBUTING.md) · [Report a security issue privately](SECURITY.md)
+
 ## License
 
-Apache-2.0. Copyright Brown Cyber Services Inc.
+[Apache-2.0](LICENSE). Copyright Brown Cyber Services Inc.
